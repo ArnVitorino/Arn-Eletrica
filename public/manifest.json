@@ -1,0 +1,10 @@
+{
+  "name": "Arn Elétrica - Orçamentos",
+  "short_name": "Arn Elétrica",
+  "description": "App PWA para criação de orçamentos elétricos com tabela de mão de obra 2026 e materiais.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": []
+}
