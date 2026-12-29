@@ -116,6 +116,16 @@ export default function App() {
   const [pickerSearch, setPickerSearch] = useState('');
   const [pickerCat, setPickerCat] = useState('Todas');
 
+  // Manual / generic item state inside editor
+  const [manualItem, setManualItem] = useState({
+    kind: 'labor' as ItemKind,
+    name: '',
+    unit: 'un',
+    quantity: '1',
+    unitPrice: '',
+    saveToCatalog: false,
+  });
+
   // Catalog form state
   const [catSearch, setCatSearch] = useState('');
   const [newItem, setNewItem] = useState({
@@ -319,6 +329,48 @@ export default function App() {
       wastePercent: item.kind === 'material' ? 10 : 0,
     };
     setDraft({ ...draft, items: [...draft.items, qi] });
+  }
+
+  function addManualItemToDraft(e: React.FormEvent) {
+    e.preventDefault();
+    if (!draft || !manualItem.name.trim()) return;
+    const price = parseFloat(manualItem.unitPrice.replace(',', '.')) || 0;
+    const qty = parseFloat(manualItem.quantity.replace(',', '.')) || 1;
+    const kind: ItemKind = draft.mode === 'labor_only' ? 'labor' : manualItem.kind;
+    const qi: QuoteItem = {
+      id: uid('qi'),
+      kind,
+      category: 'Item Livre',
+      name: manualItem.name.trim(),
+      unit: manualItem.unit.trim() || 'un',
+      quantity: qty,
+      unitPrice: price,
+      wastePercent: kind === 'material' ? 10 : 0,
+    };
+    setDraft({ ...draft, items: [...draft.items, qi] });
+    if (manualItem.saveToCatalog) {
+      const catItem: CatalogItem = {
+        id: uid('cat'),
+        kind,
+        category: 'Personalizado',
+        name: qi.name,
+        unit: qi.unit,
+        minPrice: price,
+        avgPrice: price,
+        maxPrice: price,
+        custom: true,
+      };
+      setCatalog((prev) => [catItem, ...prev]);
+      void upsertCatalogItemToCloud(catItem);
+    }
+    setManualItem({
+      kind: manualItem.kind,
+      name: '',
+      unit: 'un',
+      quantity: '1',
+      unitPrice: '',
+      saveToCatalog: false,
+    });
   }
 
   function updateDraftItem(id: string, patch: Partial<QuoteItem>) {
@@ -870,6 +922,51 @@ export default function App() {
                 ))}
               </div>
             </div>
+
+            <form className="card" onSubmit={addManualItemToDraft}>
+              <h3 className="card-title">Item Livre / Preço Manual</h3>
+              <div className="form-grid">
+                {draft.mode === 'both' && (
+                  <label className="field">Tipo
+                    <select value={manualItem.kind} onChange={(e) => setManualItem({ ...manualItem, kind: e.target.value as ItemKind })}>
+                      <option value="labor">Mão de Obra</option>
+                      <option value="material">Material</option>
+                    </select>
+                  </label>
+                )}
+                <label className="field" style={{ gridColumn: 'span 2' }}>Descrição do serviço ou material
+                  <input
+                    required
+                    value={manualItem.name}
+                    onChange={(e) => setManualItem({ ...manualItem, name: e.target.value })}
+                    placeholder="Ex: Visita técnica, adaptação de quadro, reparo especial..."
+                  />
+                </label>
+                <label className="field">Unidade
+                  <input value={manualItem.unit} onChange={(e) => setManualItem({ ...manualItem, unit: e.target.value })} placeholder="un, m, sv, h" />
+                </label>
+                <label className="field">Quantidade
+                  <input type="number" min="0.1" step="any" value={manualItem.quantity} onChange={(e) => setManualItem({ ...manualItem, quantity: e.target.value })} />
+                </label>
+                <label className="field">Preço unitário (R$)
+                  <input required value={manualItem.unitPrice} onChange={(e) => setManualItem({ ...manualItem, unitPrice: e.target.value })} placeholder="150,00" />
+                </label>
+              </div>
+              <div className="row between" style={{ marginTop: 12 }}>
+                <label className="row" style={{ fontSize: '0.84rem', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    style={{ width: 'auto' }}
+                    checked={manualItem.saveToCatalog}
+                    onChange={(e) => setManualItem({ ...manualItem, saveToCatalog: e.target.checked })}
+                  />
+                  Salvar também no catálogo
+                </label>
+                <button type="submit" className="btn btn-primary">
+                  <Plus size={16} /> Adicionar Item Livre
+                </button>
+              </div>
+            </form>
 
             <div className="card">
               <h3 className="card-title">Itens do Orçamento ({draft.items.length})</h3>
